@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const [directory, repository, tag] = process.argv.slice(2)
@@ -19,7 +19,10 @@ const trustedComment = Buffer.from(signature, 'base64').toString('utf8').split(/
 if (!trustedComment?.split('\t').includes('version:' + version)) {
   throw new Error('安装包签名未绑定当前应用版本')
 }
-const url = `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(installer)}`
+const assetName = `scene-workbench-${version}-windows-x64-setup.exe`
+await copyFile(join(directory, installer), join(directory, assetName))
+await copyFile(join(directory, installer + '.sig'), join(directory, assetName + '.sig'))
+const url = `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(assetName)}`
 const manifest = {version, platforms:{'windows-x86_64':{url, signature}}}
 await writeFile(join(directory, 'latest.json'), JSON.stringify(manifest, null, 2) + '\n')
-console.log(installer)
+console.log(assetName)
