@@ -1,0 +1,4 @@
+allowBuilds:
+  koffi: true
+  '@deepseek-ai/dsh-subprocess-local': false
+  node-pty: false

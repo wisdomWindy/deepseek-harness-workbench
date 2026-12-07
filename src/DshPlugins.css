@@ -1,0 +1,44 @@
+.dsh-plugin-page {
+  min-height: calc(100dvh - 70px);
+  padding: 28px clamp(20px, 4vw, 48px) 48px;
+  background: var(--dsh-canvas);
+  color: var(--dsh-label);
+  font-size: 14px;
+}
+.dsh-plugin-content { max-width: 960px; margin: auto; }
+.dsh-plugin-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.dsh-plugin-header h1 { margin: 0; font-size: 20px; font-weight: 500; line-height: 28px; }
+.dsh-plugin-subtitle { margin: 2px 0 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dsh-secondary); }
+.dsh-plugin-section { margin-top: 33px; }
+.dsh-plugin-section h2 { margin: 0 0 9px 8px; font-size: 13px; font-weight: 500; }
+.dsh-plugin-section ul { margin: 0; padding: 0; list-style: none; }
+.dsh-plugin-group-head { display: flex; align-items: baseline; justify-content: space-between; }
+.dsh-plugin-row { min-height: 66px; display: flex; align-items: center; gap: 8px; border-radius: 16px; }
+.dsh-plugin-row:hover, .dsh-plugin-row:focus-within { background: var(--dsh-subtle); }
+.dsh-plugin-row .dsh-plugin-row-main { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: flex-start; gap: 14px; text-align: left; background: transparent; border: 0; padding: 8px; border-radius: inherit; }
+.dsh-plugin-row-action { flex: none; margin-inline-end: 8px; }
+.dsh-plugin-icon { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--dsh-border); color: var(--dsh-accent); }
+.dsh-plugin-icon svg { width: 23px; height: 23px; }
+.dsh-plugin-badge { white-space: nowrap; border-radius: 999px; background: var(--dsh-bubble); color: var(--dsh-accent); padding: 1px 6px; font-size: 10px; }
+.dsh-plugin-page .dsh-plugin-switch { width: 36px; height: 20px; justify-content: flex-start; padding: 2px; border: 0; border-radius: 999px; background: var(--dsh-chip); }
+.dsh-plugin-switch span { width: 16px; height: 16px; flex: none; border-radius: 100%; background: var(--dsh-secondary); }
+.dsh-plugin-page .dsh-plugin-switch[aria-checked=true] { background: var(--dsh-accent); }
+.dsh-plugin-switch[aria-checked=true] span { transform: translateX(16px); background: white; }
+.dsh-plugin-page :is(.dsh-plugin-outline,.dsh-plugin-quiet,.dsh-plugin-tabs button) { font-size: 13px; min-height: 30px; background: transparent; border-color: var(--dsh-border); border-radius: 9px; }
+.dsh-plugin-page .dsh-plugin-quiet { min-height: 22px; border-color: transparent; padding: 1px 4px; color: var(--dsh-secondary); }
+.dsh-plugin-page .dsh-plugin-quiet svg { width: 12px; height: 12px; }
+.dsh-plugin-page :is(.dsh-plugin-outline,.dsh-plugin-quiet,.dsh-plugin-tabs button):hover:not(:disabled) { background: var(--dsh-subtle); }
+.dsh-plugin-add { display: inline-flex; background: var(--dsh-label); color: var(--dsh-canvas); border-radius: 9px; }
+.dsh-plugin-page .dsh-plugin-add button { color: inherit; background: transparent; border: 0; min-height: 32px; font-size: 13px; }
+.dsh-plugin-page .dsh-plugin-add button:hover:not(:disabled) { background: color-mix(in srgb, var(--dsh-canvas) 12%, transparent); }
+.dsh-plugin-page .dsh-plugin-add-more { border-inline-start: 1px solid color-mix(in srgb, var(--dsh-canvas) 18%, transparent); }
+.dsh-plugin-add svg { width: 13px; height: 13px; }
+.dsh-plugin-dropdown { z-index: 30; padding: 5px; width: min(292px, calc(100vw - 32px)); background: var(--dsh-menu); color: var(--dsh-label); border: 1px solid var(--dsh-border); border-radius: 12px; box-shadow: 0 12px 30px #0004; }
+.dsh-plugin-dropdown [role=menuitem] { display: flex; align-items: center; gap: 9px; padding: 9px; border-radius: 7px; outline: none; cursor: default; }
+.dsh-plugin-dropdown [data-highlighted] { background: var(--dsh-hover); }
+.dsh-plugin-dropdown svg { width: 15px; }
+.dsh-plugin-dropdown small { display: block; color: var(--dsh-secondary); }
+.dsh-plugin-tabs { margin-top: 18px; display: flex; gap: 5px; }
+.dsh-plugin-page .dsh-plugin-tabs button { border-color: transparent; }
+.dsh-plugin-page .dsh-plugin-tabs button[aria-pressed=true] { background: var(--dsh-bubble); }
+.dsh-plugin-muted { color: var(--dsh-secondary); padding-inline: 8px; }
