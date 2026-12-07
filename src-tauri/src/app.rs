@@ -14,7 +14,6 @@ use tauri::{
     WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_updater::UpdaterExt;
 use tokio::sync::{mpsc, oneshot, Mutex};
 
 #[derive(Clone)]
@@ -24,7 +23,7 @@ struct AppState {
     data: PathBuf,
     home: Option<PathBuf>,
     mcp_approvals: crate::mcp::Approvals,
-    pending_update: Arc<Mutex<Option<tauri_plugin_updater::Update>>>,
+    pending_update: Arc<Mutex<Option<crate::updates::PendingUpdate>>>,
     runtime: Runtime,
     projects: Arc<WindowProjects>,
     active: Active,
@@ -3278,87 +3277,46 @@ async fn mcp_connectors(state: State<'_, AppState>) -> Result<Vec<crate::mcp::Co
     Ok(crate::mcp::list(&state.data))
 }
 
-#[derive(Serialize)]
-struct UpdateInfo {
-    current: String,
-    available: Option<String>,
-    configured: bool,
-}
-
-fn update_config() -> Result<Option<(url::Url, &'static str)>> {
-    let (Some(endpoint), Some(key)) = (
-        option_env!("WORKBENCH_UPDATE_ENDPOINT"),
-        option_env!("WORKBENCH_UPDATE_PUBKEY"),
-    ) else {
-        return Ok(None);
-    };
-    let url = url::Url::parse(endpoint).map_err(|_| "更新源配置无效")?;
-    if url.scheme() != "https"
-        || url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || key.trim().is_empty()
-    {
-        return Err("更新源和签名公钥配置无效".into());
-    }
-    Ok(Some((url, key.trim())))
+#[tauri::command]
+async fn check_update(app: tauri::AppHandle, state: State<'_, AppState>, webview: tauri::Webview) -> Result<crate::updates::UpdateInfo> {
+    check_update_webview(&webview)?;
+    let mut pending = state.pending_update.try_lock().map_err(|_| "更新操作正在进行")?;
+    crate::updates::check(&app, &mut pending).await
 }
 
 #[tauri::command]
-async fn check_update(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<UpdateInfo> {
-    let mut pending = state.pending_update.lock().await;
-    *pending = None;
-    let current = app.package_info().version.to_string();
-    let Some((endpoint, key)) = update_config()? else {
-        return Ok(UpdateInfo {
-            current,
-            available: None,
-            configured: false,
-        });
-    };
-    let updater = app
-        .updater_builder()
-        .endpoints(vec![endpoint])
-        .map_err(|_| "更新源配置无效")?
-        .pubkey(key)
-        .timeout(Duration::from_secs(45))
-        .build()
-        .map_err(|_| "更新服务初始化失败")?;
-    let update = updater.check().await.map_err(|_| "无法检查更新")?;
-    if update
-        .as_ref()
-        .is_some_and(|item| item.download_url.scheme() != "https")
-    {
-        return Err("更新下载地址需要 HTTPS".into());
-    }
-    let available = update.as_ref().map(|item| item.version.clone());
-    *pending = update;
-    Ok(UpdateInfo {
-        current,
-        available,
-        configured: true,
-    })
+async fn download_update(
+    state: State<'_, AppState>, webview: tauri::Webview, version: String, progress: Channel<crate::updates::DownloadProgress>,
+) -> Result<()> {
+    check_update_webview(&webview)?;
+    let mut pending = state.pending_update.try_lock().map_err(|_| "更新操作正在进行")?;
+    let update = pending.as_mut().filter(|item| item.version() == version)
+        .ok_or("更新版本已变化，请重新检查")?;
+    update.download(progress).await
 }
 
 #[tauri::command]
-async fn install_update(state: State<'_, AppState>, version: String) -> Result<()> {
+async fn install_update(state: State<'_, AppState>, webview: tauri::Webview, version: String) -> Result<bool> {
+    check_update_webview(&webview)?;
+    let mut pending = state.pending_update.try_lock().map_err(|_| "更新操作正在进行")?;
+    let update = pending.as_ref().filter(|item| item.version() == version)
+        .ok_or("更新版本已变化，请重新检查")?;
     let _guard = state.mutations.lock().await;
     let running = state.active.lock().await;
-    let recording = state.recording.lock().await;
+    let Ok(recording) = state.recording.try_lock() else { return Ok(false) };
     if !running.is_empty() || recording.is_some() {
-        return Err("请先结束任务和录音".into());
+        return Ok(false);
     }
-    let mut pending = state.pending_update.lock().await;
-    let update = pending
-        .as_ref()
-        .filter(|item| item.version == version)
-        .ok_or("请重新检查更新")?;
-    let _ = store::audit(&state.pool, None, "安装签名更新", &version).await;
-    update
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|_| "下载、签名验证或安装失败")?;
+    store::audit(&state.pool, None, "安装签名更新", &version).await?;
+    update.install()?;
     *pending = None;
+    Ok(true)
+}
+
+fn check_update_webview(webview: &tauri::Webview) -> Result<()> {
+    if webview.label() != "main" || !webview.url().is_ok_and(|url| workbench_url(&url)) {
+        return Err("请从工作台主窗口操作更新".into());
+    }
     Ok(())
 }
 
@@ -4514,13 +4472,11 @@ async fn stop_voice(
     request_id: String,
     cancel: bool,
 ) -> Result<String> {
-    let recording = {
-        let mut current = state.recording.lock().await;
-        if current.as_ref().is_none_or(|item| item.session_id != session_id || item.request_id != request_id) {
-            return Err("该段录音已结束".into());
-        }
-        current.take().expect("matching voice capture").recording
-    };
+    let mut current = state.recording.lock().await;
+    if current.as_ref().is_none_or(|item| item.session_id != session_id || item.request_id != request_id) {
+        return Err("该段录音已结束".into());
+    }
+    let recording = current.take().expect("matching voice capture").recording;
     if cancel {
         Ok(String::new())
     } else {
@@ -4828,6 +4784,7 @@ pub fn run() {
             set_connector_token,
             call_connector,
             check_update,
+            download_update,
             install_update
         ]))
         .run(tauri::generate_context!());

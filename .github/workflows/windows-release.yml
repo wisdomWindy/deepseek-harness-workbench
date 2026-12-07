@@ -1,0 +1,50 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the release tag
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch "$env:GITHUB_REF_NAME" "https://github.com/$env:GITHUB_REPOSITORY.git" .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.1'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install dependencies
+        run: |
+          npm install --global pnpm@11.28.5
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm install --frozen-lockfile
+      - name: Build and sign Windows installer
+        env:
+          WORKBENCH_UPDATE_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+          WORKBENCH_UPDATE_PUBKEY: ${{ vars.WORKBENCH_UPDATE_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm release:signed
+      - name: Publish signed installer and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $output = 'src-tauri/target/release/bundle/nsis'
+          $installer = node scripts/write-update-manifest.mjs $output $env:GITHUB_REPOSITORY $env:GITHUB_REF_NAME
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          gh release create $env:GITHUB_REF_NAME (Join-Path $output $installer) (Join-Path $output "$installer.sig") (Join-Path $output 'latest.json') --verify-tag --generate-notes --latest

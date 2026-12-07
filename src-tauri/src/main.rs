@@ -24,6 +24,7 @@ mod replay;
 mod store;
 mod task_records;
 mod template_import;
+mod updates;
 mod voice;
 mod workspace;
 

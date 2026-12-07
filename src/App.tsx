@@ -23,6 +23,7 @@ import { SceneManager } from './SceneManager'
 import { SceneTabs } from './SceneTabs'
 import { DshPlugins } from './DshPlugins'
 import { CommandGraph } from './CommandGraph'
+import { AppUpdate, useAppUpdate } from './AppUpdate'
 import { Package } from 'lucide-react'
 
 const views = [
@@ -129,6 +130,15 @@ function Workbench({ scene, scenes, view, connection }: { scene:ListedScene; sce
   },[voiceState])
   const currentTabs = tabs[projectKey] || []
   const report = useCallback((reason:unknown)=>setError(formatError(reason)),[])
+  const update = useAppUpdate(async()=>{
+    if (Object.values(tabs).some(items=>items.some(item=>item.body!==item.original))) {
+      throw new Error('请先保存文件编辑器中的修改')
+    }
+    if (editorPath) throw new Error('请保存并关闭文件编辑器后安装更新')
+    await Promise.all(writes.current.values())
+  })
+  const [dismissedUpdate,setDismissedUpdate] = useState<string>()
+  const availableUpdate = update.status.data?.available
   const close = () => {
     setDialog('')
     setReference(undefined)
@@ -826,7 +836,8 @@ function Workbench({ scene, scenes, view, connection }: { scene:ListedScene; sce
     {dialog==='scene-manager'&&<SceneManager scenes={workScenes} close={close} choose={chooseScene}
       refresh={()=>refresh('scenes')} report={report} />}
     {dialog==='import'&&<TemplateImport close={close} report={report} created={value=>{updateScene(value);chooseScene(value.id)}} />}
-    {dialog==='settings'&&<Settings connection={connection} close={close} report={report} refresh={()=>void refresh('connection')} backup={()=>setDialog('backup')} />}
+    {dialog==='settings'&&<Settings connection={connection} close={close} report={report} refresh={()=>void refresh('connection')} backup={()=>setDialog('backup')} update={<AppUpdate update={update} />} />}
+    {dialog==='update'&&<Modal title="应用更新" close={close}><AppUpdate update={update} /></Modal>}
     {dialog==='backup'&&<Backup close={close} report={report} restored={()=>void refresh('scenes')} />}
     {dialog==='exit'&&<ExitWorkbench close={close} report={report} />}
     {dialog==='projects'&&hasProjectManagement&&<Projects scene={scene} close={close} report={report} choose={chooseRoot} updated={changeProject} />}
@@ -955,6 +966,11 @@ function Workbench({ scene, scenes, view, connection }: { scene:ListedScene; sce
         disabled={!outbound.data||outbound.isFetching||outbound.isError||sending.current.has(scene.sessionId)}>{enqueue?'确认并排队':'确认并发送'}</button></footer>
       </form>
     </Modal>}
+    {!error&&!dialog&&!expanded&&!editorPath&&availableUpdate&&dismissedUpdate!==availableUpdate&&
+      <div className="toast" role="status"><span>发现新版本 {availableUpdate}</span>
+        <button type="button" onClick={()=>{setDismissedUpdate(availableUpdate);setDialog('update')}}>查看更新</button>
+        <IconButton name="稍后提醒" onClick={()=>setDismissedUpdate(availableUpdate)}><X /></IconButton>
+      </div>}
     {error&&<div className="toast" role="alert"><CircleAlert /><span>{error}</span><IconButton name="关闭提示" onClick={()=>setError('')}><X /></IconButton></div>}
   </div>
 }

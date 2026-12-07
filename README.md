@@ -55,9 +55,11 @@ pnpm tauri dev
 
 ## 签名发布
 
-常规 NSIS 构建可供测试。正式更新构建使用 `pnpm release:signed`。在发行进程中配置 `WORKBENCH_UPDATE_ENDPOINT`、`WORKBENCH_UPDATE_PUBKEY` 和 `TAURI_SIGNING_PRIVATE_KEY`，如私钥加密还要设置 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。更新端点须通过 HTTPS 提供 Tauri 更新清单，托管对应 NSIS 安装包及其更新签名。Authenticode 使用 Windows 代码签名证书配置。
+正式构建启动后会检查更新，运行期间每 6 小时复查一次。发现新版本时在工作台提示，也可在「设置 → 应用更新」手动检查。确认后显示下载进度并校验安装包签名。若有任务或录音在进行，工作台会保留已下载的更新，待结束后可点击「安装并重启」。
 
-应用在「设置 → 应用更新」检查版本。用户确认后，由 Rust 调用 Tauri updater 下载并校验签名，活动任务和录音结束后才执行安装。
+GitHub Actions 在推送与 `src-tauri/tauri.conf.json` 版本一致的 `vX.Y.Z` 标签时，构建并签名 Windows NSIS 安装包，再把安装包、签名和 `latest.json` 发布到 GitHub Releases。首次启用时，在仓库 Variables 中配置 `WORKBENCH_UPDATE_PUBKEY`，在 Secrets 中配置 `TAURI_SIGNING_PRIVATE_KEY`。私钥有密码时设置 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`，后续版本沿用同一签名密钥。
+
+本地执行 `pnpm release:signed` 也可生成签名安装包。更新默认读取本项目 GitHub Releases 的 `latest.json`，可通过 `WORKBENCH_UPDATE_ENDPOINT` 指定其他 HTTPS 更新源。Authenticode 使用 Windows 代码签名证书配置。
 
 ## 发布验收
 

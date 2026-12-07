@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { open, save } from '@tauri-apps/plugin-dialog'
@@ -302,13 +302,11 @@ function Security({scene,scenes,connection,report}:Props) {
   </main>
 }
 
-export function Settings({ connection, close, report, refresh, backup }: { connection?:Connection; close:()=>void; report:(error:unknown)=>void; refresh:()=>void; backup:()=>void }) {
+export function Settings({ connection, close, report, refresh, backup, update }: { connection?:Connection; close:()=>void; report:(error:unknown)=>void; refresh:()=>void; backup:()=>void; update:ReactNode }) {
   const client = useQueryClient()
   const [key,setKey]=useState('')
   const [busy,setBusy]=useState(false)
   const [models,setModels]=useState<string[]>()
-  const [update,setUpdate]=useState<{ current:string; available:string|null; configured:boolean }>()
-  const [updating,setUpdating]=useState(false)
   const localPort=useQuery({queryKey:['local-model-port'],queryFn:()=>call<number>('local_model_port')})
   const [portDraft,setPortDraft]=useState('')
   const [localBusy,setLocalBusy]=useState(false)
@@ -377,14 +375,6 @@ export function Settings({ connection, close, report, refresh, backup }: { conne
         ? '可在会话的模型菜单选用 '+localModels.join('、') : 'Ollama 暂无可选的本机模型'}</p>}
     </section>
     <section className="detail-card"><h3>应用更新</h3>
-      {update&&<p>当前版本 {update.current} · {update.available?'可更新到 '+update.available:update.configured?'已经是最新版本':'此构建未配置更新通道'}</p>}
-      <div className="actions"><button disabled={updating} onClick={()=>{
-        setUpdating(true);setUpdate(undefined)
-        void call<NonNullable<typeof update>>('check_update').then(setUpdate).catch(report).finally(()=>setUpdating(false))
-      }}>检查更新</button>
-      {update?.available&&<button className="primary" disabled={updating} onClick={()=>{
-        setUpdating(true)
-        void call('install_update',{version:update.available}).catch(report).finally(()=>setUpdating(false))
-      }}>{updating?'正在验证并安装':'验证并安装'}</button>}</div>
+      {update}
     </section></Modal>
 }
